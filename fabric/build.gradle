@@ -71,7 +71,8 @@ loom {
             source(sourceSets.gametest)
             setConfigName('Fabric Game Test Server')
             vmArg('-Dfabric-api.gametest')
-            vmArg("-Dfabric-api.gametest.report-file=${project.layout.buildDirectory.file('gametest/report.xml').get().asFile}")
+            // JUnit XML report, next to the other test results so CI picks it up
+            vmArg("-Dfabric-api.gametest.report-file=${project.layout.buildDirectory.file('test-results/gametest/TEST-fabric-gametest.xml').get().asFile}")
             runDir('runs/gametest')
         }
         // Opens the game window, runs the GUI tests (clicks, screenshots in runs/clientGametest/screenshots) and exits.
@@ -84,6 +85,13 @@ loom {
             runDir('runs/clientGametest')
         }
     }
+}
+
+// Every UI test run starts with an empty screenshot folder, so old screenshots don't mix with the new ones.
+// The test mod's mixins keep the PC usable meanwhile: no sound, the cursor is never captured or confined, real
+// keyboard/mouse input is ignored (TitaniumIsolationClientGameTest checks all of it)
+tasks.matching { it.name == 'runClientGametest' }.configureEach {
+    doFirst { delete(file('runs/clientGametest/screenshots')) }
 }
 
 // NeoForge-only resources from common that have no meaning on Fabric

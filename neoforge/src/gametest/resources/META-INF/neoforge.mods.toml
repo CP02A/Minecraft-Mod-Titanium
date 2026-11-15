@@ -1,0 +1,16 @@
+modLoader = "javafml"
+loaderVersion = "[1,)"
+license = "LGPL-3.0-only"
+
+[[mods]]
+modId = "titanium_gametest"
+version = "1.0.0"
+displayName = "Titanium Game Tests"
+description = '''Game tests of the Titanium NeoForge port, only loaded by the gameTestServer run'''
+
+[[dependencies.titanium_gametest]]
+modId = "titanium"
+type = "required"
+versionRange = "*"
+ordering = "AFTER"
+side = "BOTH"

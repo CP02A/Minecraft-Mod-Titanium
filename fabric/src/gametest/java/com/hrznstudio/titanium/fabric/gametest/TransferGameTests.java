@@ -26,8 +26,10 @@ import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.material.Fluids;
@@ -183,6 +185,39 @@ public class TransferGameTests {
         helper.assertTrue(Services.TRANSFER.transferFluids(helper.getLevel(), helper.absolutePos(NEXT), Direction.WEST, titanium, false, 1000), "pulling from the cauldron failed");
         helper.assertBlockPresent(Blocks.CAULDRON, NEXT);
         assertTank(helper, titanium, 3000, "after the pull");
+        helper.succeed();
+    }
+
+    /**
+     * What clicking a tank in a GUI with a bucket on the cursor does (the client checks that the bucket can be emptied
+     * into the tank, then the server moves the fluid between the cursor and the tank), and what the tank bundle slot of
+     * machines does (the item in the slot is swapped for the emptied or filled one).
+     */
+    @GameTest
+    public void bucketFillsAndDrainsTitaniumTank(GameTestHelper helper) {
+        IFluidStorage titanium = placeFluidTile(helper);
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+
+        helper.assertTrue(Services.TRANSFER.isFluidContainer(new ItemStack(Items.WATER_BUCKET)), "A water bucket isn't a fluid container");
+        helper.assertValueEqual(Services.TRANSFER.simulateTransferWithStack(new ItemStack(Items.WATER_BUCKET), titanium, true, 1000), 1000, "simulated water from the bucket");
+        helper.assertValueEqual(titanium.getFluidInTank(0).getAmount(), 0, "water after the simulation");
+
+        player.containerMenu.setCarried(new ItemStack(Items.WATER_BUCKET));
+        helper.assertValueEqual(Services.TRANSFER.transferWithCarried(player, titanium, true, 1000, false), 1000, "water from the carried bucket");
+        assertTank(helper, titanium, 1000, "after emptying the bucket");
+        helper.assertTrue(player.containerMenu.getCarried().is(Items.BUCKET), "The carried item is " + player.containerMenu.getCarried() + " instead of an empty bucket");
+
+        helper.assertValueEqual(Services.TRANSFER.simulateTransferWithStack(new ItemStack(Items.BUCKET), titanium, false, 1000), 1000, "simulated water into the bucket");
+        helper.assertValueEqual(Services.TRANSFER.transferWithCarried(player, titanium, false, 1000, false), 1000, "water into the carried bucket");
+        assertTank(helper, titanium, 0, "after filling the bucket");
+        helper.assertTrue(player.containerMenu.getCarried().is(Items.WATER_BUCKET), "The carried item is " + player.containerMenu.getCarried() + " instead of a water bucket");
+
+        ItemStack emptied = Services.TRANSFER.exchangeFluidWithItem(new ItemStack(Items.WATER_BUCKET), titanium, true);
+        helper.assertTrue(emptied.is(Items.BUCKET), "Exchanging a water bucket gave " + emptied + " instead of an empty bucket");
+        assertTank(helper, titanium, 1000, "after exchanging a water bucket");
+        ItemStack filled = Services.TRANSFER.exchangeFluidWithItem(new ItemStack(Items.BUCKET), titanium, true);
+        helper.assertTrue(filled.is(Items.WATER_BUCKET), "Exchanging an empty bucket gave " + filled + " instead of a water bucket");
+        assertTank(helper, titanium, 0, "after exchanging an empty bucket");
         helper.succeed();
     }
 

@@ -8,9 +8,13 @@
     "environment": "client",
     "entrypoints": {
         "fabric-client-gametest": [
+            "com.hrznstudio.titanium.fabric.clientgametest.TitaniumIsolationClientGameTest",
             "com.hrznstudio.titanium.fabric.clientgametest.TitaniumGuiClientGameTest"
         ]
     },
+    "mixins": [
+        "titanium_client_gametest.mixins.json"
+    ],
     "depends": {
         "titanium": "*",
         "fabric-client-gametest-api-v1": "*"

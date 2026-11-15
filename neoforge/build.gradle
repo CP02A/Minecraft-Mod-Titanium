@@ -5,11 +5,36 @@ plugins {
     id 'net.darkhax.curseforgegradle'
 }
 
+// Tests live in their own source set and test mod, so they never end up in the published jar:
+// - gametest: headless server game tests (runGameTestServer), safe to run on CI
+// - clientGametest: GUI tests that open the real game window (runClientGametest), need a display, so CI can skip them
+sourceSets {
+    gametest {
+        compileClasspath += sourceSets.main.compileClasspath + sourceSets.main.output
+        runtimeClasspath += sourceSets.main.runtimeClasspath + sourceSets.main.output
+    }
+    clientGametest {
+        compileClasspath += sourceSets.main.compileClasspath + sourceSets.main.output
+        runtimeClasspath += sourceSets.main.runtimeClasspath + sourceSets.main.output
+    }
+}
+
 neoForge {
     version = neoforge_version
     def at = rootProject.file('common/src/main/resources/META-INF/accesstransformer.cfg')
     if (at.exists()) {
         accessTransformers.from(at.absolutePath)
+    }
+    mods {
+        "${mod_id}" {
+            sourceSet sourceSets.main
+        }
+        "${mod_id}_gametest" {
+            sourceSet sourceSets.gametest
+        }
+        "${mod_id}_client_gametest" {
+            sourceSet sourceSets.clientGametest
+        }
     }
     runs {
         configureEach {
@@ -29,16 +54,21 @@ neoForge {
             programArgument '--nogui'
             gameDirectory = this.mkdir(this.file('runs/server'))
         }
-        // Boots a server, runs the titanium game tests (if any) and exits; used as a loading smoke test
+        // Boots a server with the gametest source set, runs the game tests and exits, failing if any test fails
         gameTestServer {
             type = 'gameTestServer'
-            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+            sourceSet = sourceSets.gametest
+            loadedMods = [mods."${project.mod_id}", mods."${project.mod_id}_gametest"]
+            systemProperty 'neoforge.enabledGameTestNamespaces', "${project.mod_id}_gametest"
             gameDirectory = this.mkdir(this.file('runs/gametest'))
         }
-    }
-    mods {
-        "${mod_id}" {
-            sourceSet sourceSets.main
+        // Opens the game window, runs the GUI tests (clicks, screenshots in runs/clientGametest/screenshots) and exits.
+        // Needs a display, so it isn't part of build/check and headless CI simply doesn't run it
+        clientGametest {
+            client()
+            sourceSet = sourceSets.clientGametest
+            loadedMods = [mods."${project.mod_id}", mods."${project.mod_id}_client_gametest"]
+            gameDirectory = this.mkdir(this.file('runs/clientGametest'))
         }
     }
 }

@@ -1,0 +1,13 @@
+{
+    "required": true,
+    "package": "com.hrznstudio.titanium.fabric.clientgametest.mixin",
+    "compatibilityLevel": "JAVA_25",
+    "client": [
+        "MouseHandlerMixin",
+        "SoundEngineMixin",
+        "WindowMixin"
+    ],
+    "injectors": {
+        "defaultRequire": 1
+    }
+}

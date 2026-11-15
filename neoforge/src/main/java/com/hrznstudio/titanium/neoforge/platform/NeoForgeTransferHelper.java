@@ -20,6 +20,7 @@ import com.hrznstudio.titanium.neoforge.transfer.ItemEnergyHandler;
 import com.hrznstudio.titanium.neoforge.transfer.ItemStorageResourceHandler;
 import com.hrznstudio.titanium.platform.services.ITransferHelper;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.NonNullList;
 import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
@@ -37,6 +38,7 @@ import net.neoforged.neoforge.transfer.energy.EnergyHandler;
 import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import net.neoforged.neoforge.transfer.fluid.FluidUtil;
 import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
 
 import javax.annotation.Nullable;
@@ -133,7 +135,7 @@ public class NeoForgeTransferHelper implements ITransferHelper {
     @Override
     public int simulateTransferWithStack(ItemStack stack, IFluidStorage storage, boolean intoStorage, int maxAmount) {
         if (stack.isEmpty()) return 0;
-        return move(ItemAccess.forStack(stack.copy()).oneByOne(), storage, intoStorage, maxAmount, false);
+        return move(ItemAccess.forHandlerIndexStrict(singleItem(stack), 0), storage, intoStorage, maxAmount, false);
     }
 
     private static int move(ItemAccess access, IFluidStorage storage, boolean intoStorage, int maxAmount, boolean commit) {
@@ -147,6 +149,14 @@ public class NeoForgeTransferHelper implements ITransferHelper {
         }
     }
 
+    /**
+     * One item in its own slot. Unlike {@link ItemAccess#forStack}, which never changes the item, this lets fluid
+     * containers turn into other items, like a water bucket into an empty bucket.
+     */
+    private static ItemStacksResourceHandler singleItem(ItemStack stack) {
+        return new ItemStacksResourceHandler(NonNullList.of(ItemStack.EMPTY, stack.copyWithCount(1)));
+    }
+
     @Override
     public boolean isFluidContainer(ItemStack stack) {
         return !stack.isEmpty() && ItemAccess.forStack(stack.copy()).oneByOne().getCapability(Capabilities.Fluid.ITEM) != null;
@@ -154,7 +164,8 @@ public class NeoForgeTransferHelper implements ITransferHelper {
 
     @Override
     public ItemStack exchangeFluidWithItem(ItemStack stack, IFluidStorage storage, boolean execute) {
-        ItemAccess access = ItemAccess.forStack(stack.copyWithCount(1)).oneByOne();
+        ItemStacksResourceHandler slot = singleItem(stack);
+        ItemAccess access = ItemAccess.forHandlerIndexStrict(slot, 0);
         ResourceHandler<FluidResource> itemHandler = access.getCapability(Capabilities.Fluid.ITEM);
         if (itemHandler == null) return ItemStack.EMPTY;
         ResourceHandler<FluidResource> tank = new FluidStorageResourceHandler(storage);
@@ -164,7 +175,7 @@ public class NeoForgeTransferHelper implements ITransferHelper {
                 moved = ResourceHandlerUtil.move(itemHandler, tank, resource -> true, Integer.MAX_VALUE, transaction);
             }
             if (moved == 0) return ItemStack.EMPTY;
-            ItemStack result = access.getResource().toStack(access.getAmount());
+            ItemStack result = slot.getResource(0).toStack(slot.getAmountAsInt(0));
             if (execute) transaction.commit();
             return result;
         }
